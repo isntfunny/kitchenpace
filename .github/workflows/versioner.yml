@@ -1,0 +1,58 @@
+name: versioner
+
+on:
+    push:
+        branches: [main]
+        tags: ['v*']
+    workflow_call:
+        inputs:
+            deploy-status:
+                type: string
+                required: true
+        secrets:
+            VERSIONER_TOKEN:
+                required: true
+            VERSIONER_PACKAGES_TOKEN:
+                required: true
+
+permissions:
+    contents: read
+
+jobs:
+    report:
+        runs-on: ubuntu-latest
+        continue-on-error: true
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  fetch-depth: 0
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: '22'
+
+            - name: Report to versioner
+              continue-on-error: true
+              env:
+                  VERSIONER_URL: ${{ vars.VERSIONER_URL }}
+                  VERSIONER_TOKEN: ${{ secrets.VERSIONER_TOKEN }}
+                  VERSIONER_PACKAGES_TOKEN: ${{ secrets.VERSIONER_PACKAGES_TOKEN }}
+                  DEPLOY_STATUS: ${{ inputs.deploy-status }}
+              run: |
+                  : "${VERSIONER_URL:?Set the VERSIONER_URL variable}"
+                  : "${VERSIONER_TOKEN:?Set the VERSIONER_TOKEN secret}"
+                  : "${VERSIONER_PACKAGES_TOKEN:?Set the VERSIONER_PACKAGES_TOKEN secret}"
+                  reg=//git.isntlab.de/TecFriends/versioner/~npm/
+                  printf '@versioner:registry=https:%s\n%s:_authToken=%s\n' "$reg" "$reg" "$VERSIONER_PACKAGES_TOKEN" > "$HOME/.npmrc"
+                  npm install --global --no-audit --no-fund @versioner/cli@0.1.0-alpha.1
+
+                  version=()
+                  if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+                      version=("$GITHUB_REF_NAME")
+                  fi
+
+                  if [[ -n "$DEPLOY_STATUS" ]]; then
+                      versioner deploy "${version[@]}" --project kitchenpace --env prod --status "$DEPLOY_STATUS"
+                  else
+                      versioner release "${version[@]}" --project kitchenpace
+                  fi

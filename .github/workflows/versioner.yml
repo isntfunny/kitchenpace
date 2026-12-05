@@ -4,16 +4,6 @@ on:
     push:
         branches: [main]
         tags: ['v*']
-    workflow_call:
-        inputs:
-            deploy-status:
-                type: string
-                required: true
-        secrets:
-            VERSIONER_TOKEN:
-                required: true
-            VERSIONER_PACKAGES_TOKEN:
-                required: true
 
 permissions:
     contents: read
@@ -37,7 +27,6 @@ jobs:
                   VERSIONER_URL: ${{ vars.VERSIONER_URL }}
                   VERSIONER_TOKEN: ${{ secrets.VERSIONER_TOKEN }}
                   VERSIONER_PACKAGES_TOKEN: ${{ secrets.VERSIONER_PACKAGES_TOKEN }}
-                  DEPLOY_STATUS: ${{ inputs.deploy-status }}
               run: |
                   : "${VERSIONER_URL:?Set the VERSIONER_URL variable}"
                   : "${VERSIONER_TOKEN:?Set the VERSIONER_TOKEN secret}"
@@ -51,8 +40,4 @@ jobs:
                       version=("$GITHUB_REF_NAME")
                   fi
 
-                  if [[ -n "$DEPLOY_STATUS" ]]; then
-                      versioner deploy "${version[@]}" --project kitchenpace --env prod --status "$DEPLOY_STATUS"
-                  else
-                      versioner release "${version[@]}" --project kitchenpace
-                  fi
+                  versioner release "${version[@]}" --project kitchenpace
